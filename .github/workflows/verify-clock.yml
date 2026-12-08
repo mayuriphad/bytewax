@@ -1,0 +1,29 @@
+name: Verify EventClock
+on:
+  push:
+    branches: [verify/event-clock-578]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install upstream extension and test dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install -r requirements/build-py3.12.txt -r requirements/lib-py3.12.txt
+          gh run download 43362556243 --repo bytewax/bytewax --name wheels-linux-x86_64-3.12 --dir /tmp/wheels
+          python -m pip install --no-deps /tmp/wheels/*.whl
+      - name: Run regression and repository tests
+        env:
+          PYTHONPATH: pysrc
+        run: |
+          python -c "from bytewax.operators import windowing; from bytewax import _bytewax; print(windowing.__file__, _bytewax.__file__)"
+          python -m pytest -q pytests/operators/windowing/test_event_clock.py
+          python -m pytest --benchmark-skip -q pytests
