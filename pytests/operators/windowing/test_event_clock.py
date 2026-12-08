@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-
 from bytewax.operators.windowing import (
     UTC_MAX,
     UTC_MIN,
@@ -33,6 +32,20 @@ def test_notification_follows_event_watermark(skew_seconds: int) -> None:
     assert resumed.to_system_utc(close_time) == wake
     source.advance(timedelta(seconds=14))
     assert resumed.on_notify() == close_time
+
+
+def test_custom_notification_receives_event_timestamp() -> None:
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    clock = EventClock(
+        lambda ts: ts,
+        timedelta(seconds=2),
+        now_getter=lambda: start,
+        to_system_utc=lambda ts: ts + timedelta(hours=1),
+    )
+    logic = clock.build(None)
+    event_time = start - timedelta(minutes=1)
+    logic.on_item(event_time)
+    assert logic.to_system_utc(event_time) == event_time + timedelta(hours=1)
 
 
 def test_notification_beyond_last_system_time() -> None:
